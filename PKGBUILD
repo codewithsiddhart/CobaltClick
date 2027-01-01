@@ -4,7 +4,7 @@ pkgver=1.1.0
 pkgrel=1
 pkgdesc="Native Arch Linux autoclicker, Easy CPS floating controller & silent OpenRGB mouse lighting studio"
 arch=('any')
-url="https://github.com/codewithsiddhart/cobalt-clicker"
+url="https://github.com/codewithsiddhart/CobaltClick"
 license=('MIT')
 depends=(
     'python'

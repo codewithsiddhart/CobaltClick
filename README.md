@@ -16,8 +16,8 @@ A native **GTK4 + Libadwaita** autoclicker, **Easy CPS** floating controller, an
 
 ### Option 1: Quick Installer (Recommended)
 ```bash
-git clone https://github.com/codewithsiddhart/cobalt-clicker.git
-cd cobalt-clicker
+git clone https://github.com/codewithsiddhart/CobaltClick.git
+cd CobaltClick
 chmod +x install.sh
 ./install.sh
 ```
@@ -29,8 +29,8 @@ The installer automatically:
 
 ### Option 2: Native Arch Package (`makepkg`)
 ```bash
-git clone https://github.com/codewithsiddhart/cobalt-clicker.git
-cd cobalt-clicker
+git clone https://github.com/codewithsiddhart/CobaltClick.git
+cd CobaltClick
 makepkg -si
 ```
 
