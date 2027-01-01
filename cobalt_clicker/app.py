@@ -132,6 +132,7 @@ class EasyCPSWindow(Gtk.Window):
 
         self.set_default_size(560, -1)
         self.set_resizable(False)
+        self.set_icon_name("dev.cobaltclick.app")
         self.add_css_class("hud-window")
 
         # Real GTK4 HeaderBar so dragging, minimizing, and closing work cleanly on Hyprland/Wayland
@@ -156,8 +157,8 @@ class EasyCPSWindow(Gtk.Window):
 
         min_btn = Gtk.Button(label="−")
         min_btn.add_css_class("subtle-btn")
-        min_btn.set_tooltip_text("Minimize Easy CPS window")
-        min_btn.connect("clicked", lambda *_: self.minimize())
+        min_btn.set_tooltip_text("Hide Easy CPS (click 'Easy CPS' in the main window to reopen)")
+        min_btn.connect("clicked", lambda *_: self._minimize_or_hide())
 
         close_btn = Gtk.Button(label="×")
         close_btn.add_css_class("subtle-btn")
@@ -198,6 +199,11 @@ class EasyCPSWindow(Gtk.Window):
         live_bar.append(reset_b)
         live_bar.append(self.strip_start_btn)
         root.append(live_bar)
+
+        # Permission notice inside Easy CPS (shown only if /dev/input or /dev/uinput needs setup)
+        self.perm_lbl = Gtk.Label(label="", xalign=0.0, wrap=True, css_classes=["diag-warn"])
+        self.perm_lbl.set_visible(False)
+        root.append(self.perm_lbl)
 
         # ---- Collapsible Detailed Body ----
         self.detail_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -246,9 +252,9 @@ class EasyCPSWindow(Gtk.Window):
         left_box.add_css_class("hud-box")
         left_box.append(Gtk.Label(label="OPTIONS", xalign=0.0, css_classes=["cobalt-section-title"]))
 
-        self.btn_dd = Gtk.DropDown.new_from_strings(["Left", "Right", "Middle", "Side 1", "Side 2"])
+        self.btn_dd = Gtk.DropDown.new_from_strings(["Left", "Right", "Middle", "Side 1 (Front)", "Side 2 (Back)"])
         self.btn_dd.connect("notify::selected", self._on_changed)
-        left_box.append(_labeled_row("Mouse Button", "", self.btn_dd))
+        left_box.append(_labeled_row("Click Button", "", self.btn_dd))
 
         self.type_dd = Gtk.DropDown.new_from_strings(["Single", "Double", "Triple", "Hold"])
         self.type_dd.connect("notify::selected", self._on_changed)
@@ -256,7 +262,7 @@ class EasyCPSWindow(Gtk.Window):
 
         self.act_dd = Gtk.DropDown.new_from_strings(["Toggle", "Hold Key"])
         self.act_dd.connect("notify::selected", self._on_changed)
-        left_box.append(_labeled_row("Hotkey Mode", "", self.act_dd))
+        left_box.append(_labeled_row("Key Mode", "", self.act_dd))
 
         rep_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.rep_chk = Gtk.CheckButton(label="Repeat")
@@ -273,7 +279,7 @@ class EasyCPSWindow(Gtk.Window):
         right_box.add_css_class("hud-box")
         right_box.append(Gtk.Label(label="MORE OPTIONS", xalign=0.0, css_classes=["cobalt-section-title"]))
 
-        self.loc_chk = Gtk.CheckButton(label="Custom Location (X, Y)")
+        self.loc_chk = Gtk.CheckButton(label="Fixed Spot (X, Y)")
         self.loc_chk.connect("toggled", self._on_changed)
         right_box.append(self.loc_chk)
 
@@ -308,7 +314,7 @@ class EasyCPSWindow(Gtk.Window):
         right_box.append(rnd_row)
 
         game_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.game_chk = Gtk.CheckButton(label="Gaming Burst")
+        self.game_chk = Gtk.CheckButton(label="Burst Clicks")
         self.game_chk.connect("toggled", self._on_changed)
         self.game_spin = Gtk.SpinButton.new_with_range(1, 50, 1)
         self.game_spin.set_hexpand(True)
@@ -318,7 +324,7 @@ class EasyCPSWindow(Gtk.Window):
         right_box.append(game_row)
 
         dwell_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        dwell_row.append(Gtk.Label(label="Hold Dwell (ms):", xalign=0.0, hexpand=True, css_classes=["cobalt-muted"]))
+        dwell_row.append(Gtk.Label(label="Click Hold (ms):", xalign=0.0, hexpand=True, css_classes=["cobalt-muted"]))
         self.dwell_spin = Gtk.SpinButton.new_with_range(1, 500, 1)
         self.dwell_spin.connect("value-changed", self._on_changed)
         dwell_row.append(self.dwell_spin)
@@ -358,6 +364,12 @@ class EasyCPSWindow(Gtk.Window):
         self.set_child(root)
         self.sync_from_profile()
 
+    def _minimize_or_hide(self) -> None:
+        """Hides Easy CPS and reveals the main window (Mouse RGB, Settings, etc.)."""
+        self.set_visible(False)
+        self.main_win.set_visible(True)
+        self.main_win.present()
+
     def _toggle_collapse(self) -> None:
         self._collapsed = not self._collapsed
         self.detail_body.set_visible(not self._collapsed)
@@ -375,8 +387,10 @@ class EasyCPSWindow(Gtk.Window):
             self.s_spin.set_value(c.interval_seconds)
             self.ms_spin.set_value(c.interval_ms)
 
-            btns = ["left", "right", "middle", "side", "extra"]
-            self.btn_dd.set_selected(btns.index(c.button) if c.button in btns else 0)
+            btns = ["left", "right", "middle", "side1", "side2"]
+            # Map legacy "extra"/"side" names consistently: side1 = Front (extra), side2 = Back (side)
+            cur_btn = {"extra": "side1", "side": "side2"}.get(c.button, c.button)
+            self.btn_dd.set_selected(btns.index(cur_btn) if cur_btn in btns else 0)
             types = ["single", "double", "triple", "hold"]
             self.type_dd.set_selected(types.index(c.click_type) if c.click_type in types else 0)
             self.act_dd.set_selected(0 if c.activation_mode == "toggle" else 1)
@@ -427,7 +441,7 @@ class EasyCPSWindow(Gtk.Window):
         if self._syncing:
             return
         c = self.main_win.profile.clicker
-        c.button = ["left", "right", "middle", "side", "extra"][self.btn_dd.get_selected()]
+        c.button = ["left", "right", "middle", "side1", "side2"][self.btn_dd.get_selected()]
         c.click_type = ["single", "double", "triple", "hold"][self.type_dd.get_selected()]
         c.activation_mode = "toggle" if self.act_dd.get_selected() == 0 else "hold"
         c.repeat_mode = "count" if self.rep_chk.get_active() else "infinite"
@@ -444,12 +458,21 @@ class EasyCPSWindow(Gtk.Window):
 
     def _push_to_main(self) -> None:
         self.main_win.engine.update_config(self.main_win.profile.clicker)
+        self.main_win._sync_hotkeys()
         self.main_win.store.save_profile(self.main_win.profile)
         self.main_win._load_profile_into_ui(self.main_win.profile)
 
     def update_state(self, running: bool, paused: bool, afk: bool, cps: float, clicks: int) -> None:
         self.cps_live_lbl.set_text(f"{cps:.1f} CPS")
         self.clicks_live_lbl.set_text(f"{clicks:,} clicks" + ("  •  AFK" if afk else ""))
+        if not self.main_win.hotkeys.available:
+            self.perm_lbl.set_text("Hotkeys & Burst need input permission: run  sudo usermod -aG input $USER  then log out & back in.")
+            self.perm_lbl.set_visible(True)
+        elif "Dry-Run" in self.main_win.engine.backend_name:
+            self.perm_lbl.set_text("Click permission needed: run  sudo modprobe uinput && sudo usermod -aG input $USER  then log out & back in.")
+            self.perm_lbl.set_visible(True)
+        else:
+            self.perm_lbl.set_visible(False)
         if running and paused:
             self.status_pill.set_text("PAUSED")
         elif running:
@@ -489,6 +512,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self.set_default_size(1000, 710)
         self.set_size_request(840, 580)
+        self.set_icon_name("dev.cobaltclick.app")
 
         # Backends
         self.audio = AudioCuePlayer()
@@ -956,7 +980,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         left_e = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.button_dd = Gtk.DropDown.new_from_strings([
             "Left Button", "Right Button", "Middle Button",
-            "Side 1 (Back)", "Side 2 (Forward)", "Scroll Up", "Scroll Down",
+            "Side 1 (Front)", "Side 2 (Back)", "Scroll Up", "Scroll Down",
         ])
         self.button_dd.connect("notify::selected", self._on_clicker_ui_changed)
         left_e.append(_labeled_row("Mouse Action", "", self.button_dd, "Which mouse button (or scroll wheel direction) gets clicked automatically."))
@@ -1622,8 +1646,9 @@ class CobaltMainWindow(Adw.ApplicationWindow):
             self.int_s.set_value(c.interval_seconds)
             self.int_ms.set_value(c.interval_ms)
 
-            btn_order = ["left", "right", "middle", "side", "extra", "scroll_up", "scroll_down"]
-            self.button_dd.set_selected(btn_order.index(c.button) if c.button in btn_order else 0)
+            btn_order = ["left", "right", "middle", "side1", "side2", "scroll_up", "scroll_down"]
+            cur_btn = {"extra": "side1", "side": "side2"}.get(c.button, c.button)
+            self.button_dd.set_selected(btn_order.index(cur_btn) if cur_btn in btn_order else 0)
             ct_order = ["single", "double", "triple", "hold"]
             self.click_type_dd.set_selected(ct_order.index(c.click_type) if c.click_type in ct_order else 0)
             self.hold_dur_spin.set_value(c.hold_duration_ms)
@@ -1781,7 +1806,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         c.interval_seconds = int(self.int_s.get_value())
         c.interval_ms = float(self.int_ms.get_value())
 
-        c.button = ["left", "right", "middle", "side", "extra", "scroll_up", "scroll_down"][self.button_dd.get_selected()]
+        c.button = ["left", "right", "middle", "side1", "side2", "scroll_up", "scroll_down"][self.button_dd.get_selected()]
         c.click_type = ["single", "double", "triple", "hold"][self.click_type_dd.get_selected()]
         c.hold_duration_ms = float(self.hold_dur_spin.get_value())
         c.start_delay_sec = float(self.start_delay_spin.get_value())
@@ -2318,6 +2343,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
             self.hud_window.connect("close-request", self._on_hud_closed)
             self.hud_window.present()
         else:
+            self.hud_window.set_visible(True)
             self.hud_window.present()
 
     def open_clicker_more(self) -> None:
@@ -2339,6 +2365,9 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
     def _on_hud_closed(self, *_args) -> bool:
         self.hud_window = None
+        # If user closed Easy CPS directly while main window was still hidden, exit cleanly
+        if not self.get_visible():
+            self.close()
         return False
 
     def _on_gaming_trigger_bg(self) -> None:
@@ -2470,8 +2499,12 @@ class CobaltApplication(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        Gtk.Window.set_default_icon_name("dev.cobaltclick.app")
         display = Gdk.Display.get_default()
         if display is not None:
+            assets_dir = Path(__file__).resolve().parent.parent / "assets"
+            if assets_dir.exists():
+                Gtk.IconTheme.get_for_display(display).add_search_path(str(assets_dir))
             Gtk.StyleContext.add_provider_for_display(
                 display,
                 self._css_provider,
@@ -2486,7 +2519,16 @@ class CobaltApplication(Adw.Application):
         win = self.props.active_window
         if not win:
             win = CobaltMainWindow(self)
-        win.present()
+            # Open the main app window AND auto-open Easy CPS on top of it
+            win.present()
+            win.toggle_hud()
+        elif isinstance(win, CobaltMainWindow):
+            win.present()
+            if win.hud_window is not None:
+                win.hud_window.set_visible(True)
+                win.hud_window.present()
+        else:
+            win.present()
 
 
 def run() -> int:

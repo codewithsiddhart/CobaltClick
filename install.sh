@@ -63,12 +63,19 @@ if ! id -nG "$USER" | grep -qw input; then
     NEED_RELOGIN=1
 fi
 
-# 6. Copy application files into ~/.local/share/cobalt-clicker (if not already running from there)
-mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$APP_DIR"
+# 6. Copy application files & icon into ~/.local/share/cobalt-clicker
+ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$APP_DIR" "$ICON_DIR"
 if [[ "$SCRIPT_DIR" != "$INSTALL_DIR" ]]; then
-    rm -rf "$INSTALL_DIR/cobalt_clicker"
+    rm -rf "$INSTALL_DIR/cobalt_clicker" "$INSTALL_DIR/assets"
     cp -r "$SCRIPT_DIR/cobalt_clicker" "$INSTALL_DIR/"
+    [[ -d "$SCRIPT_DIR/assets" ]] && cp -r "$SCRIPT_DIR/assets" "$INSTALL_DIR/"
     cp "$SCRIPT_DIR/main.py" "$INSTALL_DIR/main.py"
+fi
+if [[ -f "$INSTALL_DIR/assets/dev.cobaltclick.app.png" ]]; then
+    cp "$INSTALL_DIR/assets/dev.cobaltclick.app.png" "$ICON_DIR/dev.cobaltclick.app.png"
+    cp "$INSTALL_DIR/assets/dev.cobaltclick.app.png" "$ICON_DIR/cobalt-clicker.png"
+    gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
 fi
 chmod +x "$INSTALL_DIR/main.py"
 ln -sf "$INSTALL_DIR/main.py" "$BIN_DIR/cobalt-clicker"
@@ -79,6 +86,8 @@ cat > "$APP_DIR/cobalt-clicker.desktop" <<EOF
 Name=CobaltClick
 Comment=Arch Linux Autoclicker, Easy CPS & Mouse RGB Controller
 Exec=$INSTALL_DIR/main.py
+Icon=$ICON_DIR/dev.cobaltclick.app.png
+StartupWMClass=dev.cobaltclick.app
 Terminal=false
 Type=Application
 Categories=Utility;Game;

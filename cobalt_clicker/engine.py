@@ -28,24 +28,30 @@ BUTTON_ECODES = {
     "left": 0x110,    # BTN_LEFT
     "right": 0x111,   # BTN_RIGHT
     "middle": 0x112,  # BTN_MIDDLE
-    "side": 0x113,    # BTN_SIDE
-    "extra": 0x114,   # BTN_EXTRA
+    "side1": 0x114,   # BTN_EXTRA (Front thumb button)
+    "extra": 0x114,   # alias for Side 1 (Front)
+    "side2": 0x113,   # BTN_SIDE (Back thumb button)
+    "side": 0x113,    # alias for Side 2 (Back)
 }
 
 YDOTOOL_CODES = {
     "left": ("0x40", "0x80", "0xC0"),
     "right": ("0x41", "0x81", "0xC1"),
     "middle": ("0x42", "0x82", "0xC2"),
-    "side": ("0x43", "0x83", "0xC3"),
+    "side1": ("0x44", "0x84", "0xC4"),
     "extra": ("0x44", "0x84", "0xC4"),
+    "side2": ("0x43", "0x83", "0xC3"),
+    "side": ("0x43", "0x83", "0xC3"),
 }
 
 XDOTOOL_CODES = {
     "left": "1",
     "middle": "2",
     "right": "3",
-    "side": "8",
+    "side1": "9",
     "extra": "9",
+    "side2": "8",
+    "side": "8",
 }
 
 

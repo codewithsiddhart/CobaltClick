@@ -344,6 +344,18 @@ switch slider {{
     border-radius: 999px;
 }}
 
+checkbutton check {{
+    background-color: #0B1018;
+    border: 1px solid #2A3B57;
+    border-radius: 4px;
+}}
+
+checkbutton check:checked {{
+    background-color: {accent};
+    border-color: {accent_bright};
+    color: #FFFFFF;
+}}
+
 list, listbox {{
     background-color: transparent;
 }}
@@ -385,17 +397,21 @@ listbox row:selected {{
 
 /* Easy CPS prominent nav button */
 .easy-cps-nav-btn {{
-    background-color: {accent_muted};
-    border: 1px solid {accent_bright};
-    border-radius: {r_sm}px;
-    padding: 9px 12px;
-    color: #E0F2FE;
-    font-weight: 700;
+    background-image: none;
+    background-color: {accent};
+    border: 2px solid {accent_soft};
+    border-radius: {r}px;
+    padding: 13px 18px;
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
     transition: all 140ms ease;
 }}
 
 .easy-cps-nav-btn:hover {{
-    background-color: {accent};
+    background-color: {accent_bright};
+    border-color: #FFFFFF;
     color: #FFFFFF;
 }}
 

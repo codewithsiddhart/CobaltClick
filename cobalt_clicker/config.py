@@ -80,7 +80,7 @@ class ClickerConfig:
 
     # Gaming Mode (1 press = N rapid clicks)
     gaming_mode_enabled: bool = False
-    gaming_trigger_key: str = "BTN_SIDE"
+    gaming_trigger_key: str = "BTN_EXTRA"  # Side 1 (Front)
     gaming_output_button: str = "left"
     gaming_clicks_per_press: int = 3
     gaming_delay_ms: float = 22.0
