@@ -71,6 +71,7 @@ if [[ "$SCRIPT_DIR" != "$INSTALL_DIR" ]]; then
     cp -r "$SCRIPT_DIR/cobalt_clicker" "$INSTALL_DIR/"
     [[ -d "$SCRIPT_DIR/assets" ]] && cp -r "$SCRIPT_DIR/assets" "$INSTALL_DIR/"
     cp "$SCRIPT_DIR/main.py" "$INSTALL_DIR/main.py"
+    [[ -f "$SCRIPT_DIR/CHANGELOG.md" ]] && cp "$SCRIPT_DIR/CHANGELOG.md" "$INSTALL_DIR/CHANGELOG.md"
 fi
 if [[ -f "$INSTALL_DIR/assets/dev.cobaltclick.app.png" ]]; then
     cp "$INSTALL_DIR/assets/dev.cobaltclick.app.png" "$ICON_DIR/dev.cobaltclick.app.png"

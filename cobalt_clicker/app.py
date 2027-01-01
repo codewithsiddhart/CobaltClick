@@ -23,6 +23,7 @@ from .hotkeys import COMMON_KEYS, GlobalHotkeyListener, key_display_name
 from .macro import MacroRecorder, MacroScript, MacroStep, MacroStore, get_cursor_position
 from .rgb_backend import MouseRGBController, hex_to_rgb, rgb_to_hex
 from .theme import ACCENT_PRESETS, build_css
+from .updater import CobaltUpdater, UpdateCheckResult
 from .widgets import MouseRGBPreview
 
 
@@ -495,6 +496,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
     NAV_ITEMS = [
         ("rgb", "Mouse RGB"),
         ("settings", "Settings"),
+        ("updates", "Updates"),
         ("advanced", "Advanced"),
         ("macros", "Macros"),
     ]
@@ -515,6 +517,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         self.set_icon_name("dev.cobaltclick.app")
 
         # Backends
+        self.updater = CobaltUpdater()
         self.audio = AudioCuePlayer()
         self.audio.enabled = self.store.theme.sound_feedback
         self.rgb_ctrl = MouseRGBController(on_preview_frame=self._on_rgb_frame_bg)
@@ -577,6 +580,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self.stack.add_named(self._wrap_scroll(self._build_rgb_view()), "rgb")
         self.stack.add_named(self._wrap_scroll(self._build_settings_view()), "settings")
+        self.stack.add_named(self._wrap_scroll(self._build_updates_view()), "updates")
         self.stack.add_named(self._wrap_scroll(self._build_advanced_view()), "advanced")
         self.stack.add_named(self._wrap_scroll(self._build_macro_view()), "macros")
 
@@ -604,6 +608,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self._timer_id = GLib.timeout_add(100, self._on_telemetry_tick)
         self._sched_timer_id = GLib.timeout_add(1000, self._on_scheduler_tick)
+        GLib.timeout_add(3000, self._silent_startup_update_check)
         self.connect("close-request", self._on_close_request)
 
     def _wrap_scroll(self, child: Gtk.Widget) -> Gtk.ScrolledWindow:
@@ -1617,6 +1622,171 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self._refresh_profiles_list()
         return page
+
+    # ------------------------------------------------- 6. Updates & Changelog
+    def _build_updates_view(self) -> Gtk.Box:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        t_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        t_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        t_row.append(Gtk.Label(label="Updates & Changelog", xalign=0.0, css_classes=["cobalt-page-title"]))
+        t_row.append(
+            _make_help_btn(
+                "Auto-Updater",
+                "Checks GitHub for newer versions of CobaltClick and updates the app in one click without losing your saved profiles or settings.",
+            )
+        )
+        self.upd_status_lbl = Gtk.Label(
+            label=f"Installed: v{__version__}  •  Install type: {self.updater.detect_install_mode()}",
+            xalign=0.0,
+            wrap=True,
+            css_classes=["cobalt-muted"],
+        )
+        t_col.append(t_row)
+        t_col.append(self.upd_status_lbl)
+
+        self.upd_check_btn = Gtk.Button(label="Check for Updates")
+        self.upd_check_btn.add_css_class("subtle-btn")
+        self.upd_check_btn.set_valign(Gtk.Align.CENTER)
+        self.upd_check_btn.connect("clicked", lambda *_: self._check_for_updates(silent=False))
+
+        self.upd_now_btn = Gtk.Button(label="Update Now")
+        self.upd_now_btn.add_css_class("primary-action")
+        self.upd_now_btn.set_valign(Gtk.Align.CENTER)
+        self.upd_now_btn.connect("clicked", lambda *_: self._run_auto_update())
+
+        self.upd_restart_btn = Gtk.Button(label="Restart App")
+        self.upd_restart_btn.add_css_class("primary-action")
+        self.upd_restart_btn.set_valign(Gtk.Align.CENTER)
+        self.upd_restart_btn.set_visible(False)
+        self.upd_restart_btn.connect("clicked", lambda *_: self._restart_app())
+
+        head.append(t_col)
+        head.append(self.upd_check_btn)
+        head.append(self.upd_now_btn)
+        head.append(self.upd_restart_btn)
+        page.append(head)
+
+        # Version / Status banner card
+        ver_card = _make_card(elevated=True, spacing=6)
+        self.upd_banner_lbl = Gtk.Label(
+            label=f"You are running CobaltClick v{__version__}. Click 'Check for Updates' to check GitHub.",
+            xalign=0.0,
+            wrap=True,
+        )
+        ver_card.append(self.upd_banner_lbl)
+        page.append(ver_card)
+
+        # Changelog card
+        cl_card = _make_card(spacing=8)
+        cl_card.append(_make_section_header("Changelog", "What's new in each CobaltClick release."))
+        self.changelog_lbl = Gtk.Label(
+            label=self.updater.local_changelog(),
+            xalign=0.0,
+            wrap=True,
+            selectable=True,
+        )
+        self.changelog_lbl.add_css_class("cobalt-muted")
+        cl_card.append(self.changelog_lbl)
+        page.append(cl_card)
+
+        # Recent Commits card
+        cm_card = _make_card(spacing=8)
+        cm_card.append(_make_section_header("Recent GitHub Changes", "Latest commits published to codewithsiddhart/CobaltClick."))
+        self.commits_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.commits_box.append(Gtk.Label(label="Click 'Check for Updates' to load recent commits.", xalign=0.0, css_classes=["cobalt-muted"]))
+        cm_card.append(self.commits_box)
+        page.append(cm_card)
+        return page
+
+    def _silent_startup_update_check(self) -> bool:
+        self._check_for_updates(silent=True)
+        return False
+
+    def _check_for_updates(self, silent: bool = False) -> None:
+        if not silent:
+            self.upd_check_btn.set_sensitive(False)
+            self.upd_banner_lbl.set_text("Checking GitHub for updates...")
+
+        def worker() -> None:
+            res = self.updater.check()
+            GLib.idle_add(self._on_update_check_done, res, silent)
+
+        threading.Thread(target=worker, name="CobaltUpdateCheck", daemon=True).start()
+
+    def _on_update_check_done(self, res: UpdateCheckResult, silent: bool) -> bool:
+        self.upd_check_btn.set_sensitive(True)
+        if res.changelog:
+            self.changelog_lbl.set_text(res.changelog)
+
+        if not res.ok:
+            if not silent:
+                self.upd_banner_lbl.set_text(res.error or "Could not check for updates right now.")
+            return False
+
+        self.upd_status_lbl.set_text(
+            f"Installed: v{res.current_version}  •  Latest on GitHub: v{res.remote_version}  •  Mode: {res.install_mode}"
+        )
+
+        # Update tab badge if update available
+        tab_lbl = "Updates •" if res.update_available else "Updates"
+        for group in (self._sidebar_btns, self._topbar_btns):
+            if "updates" in group:
+                group["updates"].set_label(tab_lbl)
+
+        if res.update_available:
+            self.upd_banner_lbl.set_markup(
+                f"<b>Update available!</b>  Latest on GitHub is <b>v{GLib.markup_escape_text(res.remote_version)}</b>. Click <b>Update Now</b> to install automatically."
+            )
+            self.upd_now_btn.set_label("Update Now")
+        else:
+            self.upd_banner_lbl.set_text(f"CobaltClick v{res.current_version} is up to date!")
+            self.upd_now_btn.set_label("Reinstall Latest")
+
+        # Populate commits list
+        while (child := self.commits_box.get_first_child()) is not None:
+            self.commits_box.remove(child)
+        if not res.commits:
+            self.commits_box.append(Gtk.Label(label="No commit history available.", xalign=0.0, css_classes=["cobalt-muted"]))
+        else:
+            for sha, date, msg in res.commits:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                chip = Gtk.Label(label=sha, css_classes=["code-chip"])
+                row.append(chip)
+                row.append(Gtk.Label(label=f"{date}  —  {msg}", xalign=0.0, wrap=True, hexpand=True))
+                self.commits_box.append(row)
+        return False
+
+    def _run_auto_update(self) -> None:
+        self.upd_now_btn.set_sensitive(False)
+        self.upd_check_btn.set_sensitive(False)
+        self.upd_banner_lbl.set_text("Downloading and installing latest CobaltClick update...")
+
+        def worker() -> None:
+            ok, msg = self.updater.perform_update()
+            GLib.idle_add(self._on_auto_update_done, ok, msg)
+
+        threading.Thread(target=worker, name="CobaltAutoUpdate", daemon=True).start()
+
+    def _on_auto_update_done(self, ok: bool, msg: str) -> bool:
+        self.upd_now_btn.set_sensitive(True)
+        self.upd_check_btn.set_sensitive(True)
+        self.upd_banner_lbl.set_text(msg)
+        if ok:
+            self.upd_restart_btn.set_visible(True)
+            for group in (self._sidebar_btns, self._topbar_btns):
+                if "updates" in group:
+                    group["updates"].set_label("Updates")
+        return False
+
+    def _restart_app(self) -> None:
+        import os
+        import sys
+
+        main_py = str(self.updater.app_root / "main.py")
+        self._on_close_request()
+        os.execv(sys.executable, [sys.executable, main_py])
 
     # -------------------------------------------------------- UI <-> Model Sync
     def _load_profile_into_ui(self, prof: Profile) -> None:

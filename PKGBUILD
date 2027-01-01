@@ -1,6 +1,6 @@
 # Maintainer: CobaltClick
 pkgname=cobalt-clicker
-pkgver=1.1.1
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Native Arch Linux autoclicker, Easy CPS floating controller & silent OpenRGB mouse lighting studio"
 arch=('any')
@@ -27,6 +27,7 @@ package() {
     cp -r "$startdir/cobalt_clicker" "$pkgdir/usr/lib/$pkgname/"
     cp -r "$startdir/assets" "$pkgdir/usr/lib/$pkgname/"
     install -Dm755 "$startdir/main.py" "$pkgdir/usr/lib/$pkgname/main.py"
+    install -Dm644 "$startdir/CHANGELOG.md" "$pkgdir/usr/lib/$pkgname/CHANGELOG.md"
     install -Dm644 "$startdir/assets/dev.cobaltclick.app.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/dev.cobaltclick.app.png"
     install -Dm644 "$startdir/assets/dev.cobaltclick.app.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/cobalt-clicker.png"
 
