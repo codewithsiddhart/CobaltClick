@@ -1,4 +1,4 @@
-# CobaltClick — Arch Linux Autoclicker, Easy CPS & Mouse RGB Studio
+# CobaltClick an Arch Linux Autoclicker, Easy CPS & Mouse RGB Studio
 
 A native **GTK4 + Libadwaita** autoclicker, **Easy CPS** floating controller, and automatic **Mouse RGB** studio built for **Arch Linux** (Wayland / Hyprland / Sway / KDE / GNOME & X11), styled in a refined obsidian **blue-black** aesthetic.
 
