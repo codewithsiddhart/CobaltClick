@@ -1,4 +1,4 @@
-"""Blue-Black ('Obsidian & Deep Cobalt') CSS theme engine for CobaltClick."""
+"""Matte charcoal & single-accent Libadwaita CSS theme for CobaltClick."""
 
 from __future__ import annotations
 
@@ -7,44 +7,34 @@ from .config import ThemeConfig
 
 ACCENT_PRESETS: dict[str, dict[str, str]] = {
     "cobalt": {
-        "label": "Deep Cobalt (Default)",
-        "accent": "#2563EB",
-        "accent_bright": "#3B82F6",
-        "accent_soft": "#60A5FA",
-        "accent_muted": "rgba(37, 99, 235, 0.16)",
-        "border_focus": "#3B82F6",
+        "label": "Cobalt blue (Default)",
+        "accent": "#246BFD",
+        "accent_hover": "#3B7DFF",
+        "accent_muted": "rgba(36, 107, 253, 0.16)",
     },
     "midnight_steel": {
-        "label": "Midnight Steel",
-        "accent": "#1D4ED8",
-        "accent_bright": "#3868D6",
-        "accent_soft": "#7AA2F7",
-        "accent_muted": "rgba(56, 104, 214, 0.16)",
-        "border_focus": "#4B7BEC",
+        "label": "Steel blue",
+        "accent": "#2563EB",
+        "accent_hover": "#3B82F6",
+        "accent_muted": "rgba(37, 99, 235, 0.16)",
     },
     "deep_indigo": {
-        "label": "Deep Indigo",
-        "accent": "#3730A3",
-        "accent_bright": "#4F46E5",
-        "accent_soft": "#818CF8",
+        "label": "Indigo",
+        "accent": "#4F46E5",
+        "accent_hover": "#6366F1",
         "accent_muted": "rgba(79, 70, 229, 0.16)",
-        "border_focus": "#6366F1",
     },
     "arctic_slate": {
-        "label": "Arctic Slate",
-        "accent": "#0369A1",
-        "accent_bright": "#0284C7",
-        "accent_soft": "#38BDF8",
+        "label": "Arctic blue",
+        "accent": "#0284C7",
+        "accent_hover": "#0EA5E9",
         "accent_muted": "rgba(2, 132, 199, 0.16)",
-        "border_focus": "#0EA5E9",
     },
     "abyssal_teal": {
-        "label": "Abyssal Blue-Teal",
-        "accent": "#0F766E",
-        "accent_bright": "#0D9488",
-        "accent_soft": "#2DD4BF",
+        "label": "Deep teal",
+        "accent": "#0D9488",
+        "accent_hover": "#14B8A6",
         "accent_muted": "rgba(13, 148, 136, 0.16)",
-        "border_focus": "#14B8A6",
     },
 }
 
@@ -52,386 +42,276 @@ ACCENT_PRESETS: dict[str, dict[str, str]] = {
 def build_css(theme: ThemeConfig) -> str:
     preset = ACCENT_PRESETS.get(theme.accent_preset, ACCENT_PRESETS["cobalt"])
     accent = theme.custom_accent if theme.use_custom_accent else preset["accent"]
-    accent_bright = theme.custom_accent if theme.use_custom_accent else preset["accent_bright"]
-    accent_soft = preset["accent_soft"]
+    accent_hover = theme.custom_accent if theme.use_custom_accent else preset["accent_hover"]
     accent_muted = preset["accent_muted"]
-    border_focus = accent_bright
 
-    r = max(4, min(18, int(theme.corner_radius)))
-    r_sm = max(4, r - 3)
-    pad = 10 if theme.density == "compact" else 16
-    row_pad = 6 if theme.density == "compact" else 10
+    r = max(6, min(16, int(theme.corner_radius)))
+    r_sm = max(6, r - 2)
+    row_pad = 2 if theme.density == "compact" else 6
 
     return f"""
-/* CobaltClick - Obsidian & Deep Cobalt Blue-Black Theme (Non-Neon, Refined) */
+/* CobaltClick - Matte Charcoal & Single Blue Accent (Libadwaita-native) */
 
 @define-color accent_bg_color {accent};
 @define-color accent_fg_color #FFFFFF;
-@define-color accent_color {accent_soft};
+@define-color accent_color {accent};
+@define-color window_bg_color #111214;
+@define-color window_fg_color #F5F6F8;
+@define-color view_bg_color #111214;
+@define-color view_fg_color #F5F6F8;
+@define-color headerbar_bg_color #111214;
+@define-color headerbar_fg_color #F5F6F8;
+@define-color card_bg_color #1C1E22;
+@define-color card_fg_color #F5F6F8;
+@define-color popover_bg_color #1C1E22;
+@define-color popover_fg_color #F5F6F8;
 
 window,
 .background {{
-    background-color: #080B10;
-    color: #E2E8F0;
+    background-color: #111214;
+    color: #F5F6F8;
 }}
 
 headerbar {{
-    background-color: #0B1018;
-    border-bottom: 1px solid #182232;
+    background-color: #111214;
+    border-bottom: 1px solid #22252B;
     box-shadow: none;
-    min-height: 44px;
+    min-height: 46px;
 }}
 
-headerbar .title {{
-    color: #F1F5F9;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-}}
-
-/* Sidebar & Top Bar navigation */
+/* Sidebar & Top bar */
 .cobalt-sidebar {{
-    background-color: #0B1018;
-    border-right: 1px solid #162030;
-    padding: 12px 10px;
+    background-color: #141518;
+    border-right: 1px solid #22252B;
+    padding: 14px 10px;
 }}
 
 .cobalt-topbar {{
-    background-color: #0B1018;
-    border-bottom: 1px solid #162030;
+    background-color: #141518;
+    border-bottom: 1px solid #22252B;
     padding: 8px 16px;
-}}
-
-.info-btn {{
-    background: transparent;
-    border: 1px solid #223149;
-    border-radius: 999px;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0 7px;
-    color: #7C92B0;
-    font-size: 12px;
-    font-weight: 700;
-}}
-
-.info-btn:hover {{
-    background-color: {accent_muted};
-    border-color: {accent_bright};
-    color: #F8FAFC;
-}}
-
-.guide-popover {{
-    background-color: #0E1420;
-    color: #E2E8F0;
-    padding: 12px;
 }}
 
 .cobalt-brand {{
     font-size: 16px;
-    font-weight: 800;
-    color: #F8FAFC;
-    letter-spacing: 0.6px;
-}}
-
-.cobalt-subbrand {{
-    font-size: 11px;
-    color: #64748B;
-    letter-spacing: 0.5px;
-}}
-
-.nav-btn {{
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: {r_sm}px;
-    padding: 9px 12px;
-    color: #94A3B8;
-    font-weight: 600;
-    transition: all 140ms ease;
-}}
-
-.nav-btn:hover {{
-    background-color: #111824;
-    color: #E2E8F0;
-}}
-
-.nav-btn.active {{
-    background-color: {accent_muted};
-    border-color: {accent};
-    color: #F8FAFC;
-}}
-
-/* Cards & Surfaces */
-.cobalt-card {{
-    background-color: #0F1520;
-    border: 1px solid #1B2638;
-    border-radius: {r}px;
-    padding: {pad}px;
-}}
-
-.cobalt-card-elevated {{
-    background-color: #131B29;
-    border: 1px solid #223149;
-    border-radius: {r}px;
-    padding: {pad}px;
-}}
-
-.cobalt-section-title {{
-    font-size: 12px;
     font-weight: 700;
-    color: #7C92B0;
-    letter-spacing: 0.9px;
+    color: #F5F6F8;
+}}
+
+.cobalt-muted {{
+    color: #8E94A0;
+    font-size: 12px;
 }}
 
 .cobalt-page-title {{
     font-size: 20px;
     font-weight: 700;
-    color: #F1F5F9;
+    color: #F5F6F8;
 }}
 
-.cobalt-muted {{
-    color: #7C8DA6;
-    font-size: 12px;
-}}
-
-/* Hero telemetry numbers */
-.stat-value {{
-    font-size: 28px;
-    font-weight: 800;
-    color: #F8FAFC;
+.cobalt-readout {{
+    font-size: 22px;
+    font-weight: 700;
+    color: #F5F6F8;
     font-feature-settings: "tnum";
 }}
 
-.stat-value-accent {{
-    font-size: 28px;
-    font-weight: 800;
-    color: {accent_soft};
-    font-feature-settings: "tnum";
-}}
-
-.stat-label {{
-    font-size: 11px;
+/* Navigation buttons */
+.nav-btn {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    border-radius: {r_sm}px;
+    padding: 9px 12px;
+    color: #A0A6B2;
     font-weight: 600;
-    color: #64748B;
-    letter-spacing: 0.7px;
 }}
 
-/* Status Pill */
-.status-pill-idle {{
-    background-color: #141C2B;
-    border: 1px solid #25344D;
-    border-radius: 999px;
-    padding: 4px 12px;
-    color: #94A3B8;
-    font-size: 12px;
+.nav-btn:hover {{
+    background-color: #1E2025;
+    color: #F5F6F8;
+}}
+
+.nav-btn.active {{
+    background-color: {accent};
+    color: #FFFFFF;
+}}
+
+/* Prominent Easy CPS launcher button (neutral surface, accent on hover) */
+.easy-cps-nav-btn {{
+    background-image: none;
+    background-color: #1E2127;
+    border: 1px solid #2E333D;
+    border-radius: {r}px;
+    padding: 11px 14px;
+    color: #F5F6F8;
+    font-size: 14px;
     font-weight: 700;
 }}
 
-.status-pill-active {{
-    background-color: {accent_muted};
-    border: 1px solid {accent_bright};
-    border-radius: 999px;
-    padding: 4px 12px;
-    color: #E0F2FE;
-    font-size: 12px;
-    font-weight: 700;
+.easy-cps-nav-btn:hover {{
+    background-color: #272B33;
+    border-color: {accent};
 }}
 
-/* Primary Start/Stop Action Button */
+/* Segmented speed mode buttons */
+.seg-btn {{
+    background-image: none;
+    background-color: #1C1E22;
+    border: 1px solid #2A2D34;
+    border-radius: {r_sm}px;
+    padding: 6px 12px;
+    color: #A0A6B2;
+    font-weight: 600;
+}}
+
+.seg-btn.active {{
+    background-color: {accent};
+    border-color: {accent};
+    color: #FFFFFF;
+}}
+
+/* Primary Start button (single accent color) */
 .primary-action {{
     background-image: none;
     background-color: {accent};
     color: #FFFFFF;
-    border: 1px solid {accent_bright};
-    border-radius: {r}px;
-    padding: 12px 22px;
-    font-size: 14px;
+    border: none;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.3px;
 }}
 
 .primary-action:hover {{
-    background-color: {accent_bright};
+    background-color: {accent_hover};
 }}
 
 .stop-action {{
     background-image: none;
-    background-color: #991B1B;
-    color: #FEE2E2;
-    border: 1px solid #DC2626;
-    border-radius: {r}px;
-    padding: 12px 22px;
-    font-size: 14px;
+    background-color: #2A2D34;
+    color: #F5F6F8;
+    border: 1px solid #3A3E48;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.3px;
 }}
 
 .stop-action:hover {{
-    background-color: #B91C1C;
+    background-color: #343842;
 }}
 
 .subtle-btn {{
     background-image: none;
-    background-color: #151E2E;
-    color: #CBD5E1;
-    border: 1px solid #24334B;
+    background-color: #1E2025;
+    color: #E2E6EE;
+    border: 1px solid #2C3038;
     border-radius: {r_sm}px;
     padding: 6px 12px;
     font-weight: 600;
 }}
 
 .subtle-btn:hover {{
-    background-color: #1C283D;
-    border-color: #334869;
-    color: #F8FAFC;
+    background-color: #282B32;
+    color: #FFFFFF;
 }}
 
+/* Status pill */
+.status-pill-idle {{
+    background-color: #1E2025;
+    border-radius: 999px;
+    padding: 3px 10px;
+    color: #8E94A0;
+    font-size: 12px;
+    font-weight: 600;
+}}
+
+.status-pill-active {{
+    background-color: {accent};
+    border-radius: 999px;
+    padding: 3px 10px;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+}}
+
+/* Libadwaita PreferencesGroup & boxed-list polish */
+preferencesgroup > box > label.heading {{
+    color: #A0A6B2;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}}
+
+list.boxed-list {{
+    background-color: #1C1E22;
+    border-radius: {r}px;
+    border: 1px solid #262930;
+}}
+
+list.boxed-list > row {{
+    padding-top: {row_pad}px;
+    padding-bottom: {row_pad}px;
+}}
+
+/* Swatch buttons */
 .swatch-btn {{
     border-radius: 999px;
     min-width: 28px;
     min-height: 28px;
     padding: 0;
-    border: 2px solid #223149;
+    border: 2px solid #2A2D34;
 }}
 
 .swatch-btn:hover {{
-    border-color: #E2E8F0;
-}}
-
-/* Form controls */
-entry, spinbutton, dropdown > button, combobox button {{
-    background-color: #0B1018;
-    color: #E2E8F0;
-    border: 1px solid #223149;
-    border-radius: {r_sm}px;
-    min-height: 34px;
-}}
-
-entry:focus, spinbutton:focus-within {{
-    border-color: {border_focus};
-}}
-
-scale trough {{
-    background-color: #162032;
-    border-radius: 999px;
-    min-height: 6px;
-}}
-
-scale highlight {{
-    background-color: {accent_bright};
-    border-radius: 999px;
-}}
-
-scale slider {{
-    background-color: #E2E8F0;
-    border: 2px solid {accent};
-    border-radius: 999px;
-    min-width: 16px;
-    min-height: 16px;
-}}
-
-switch {{
-    background-color: #1A2436;
-    border: 1px solid #27364F;
-    border-radius: 999px;
-}}
-
-switch:checked {{
-    background-color: {accent};
-    border-color: {accent_bright};
-}}
-
-switch slider {{
-    background-color: #E2E8F0;
-    border-radius: 999px;
-}}
-
-checkbutton check {{
-    background-color: #0B1018;
-    border: 1px solid #2A3B57;
-    border-radius: 4px;
-}}
-
-checkbutton check:checked {{
-    background-color: {accent};
-    border-color: {accent_bright};
-    color: #FFFFFF;
-}}
-
-list, listbox {{
-    background-color: transparent;
-}}
-
-listbox row {{
-    background-color: #0F1520;
-    border: 1px solid #1B2638;
-    border-radius: {r_sm}px;
-    padding: {row_pad}px 12px;
-    margin-bottom: 6px;
-}}
-
-listbox row:selected {{
-    background-color: {accent_muted};
-    border-color: {accent};
+    border-color: #F5F6F8;
 }}
 
 .diag-ok {{
-    color: #34D399;
-    font-weight: 700;
+    color: #4ADE80;
+    font-weight: 600;
     font-size: 12px;
 }}
 
 .diag-warn {{
     color: #FBBF24;
-    font-weight: 700;
+    font-weight: 600;
     font-size: 12px;
 }}
 
 .code-chip {{
-    background-color: #070A0F;
-    border: 1px solid #1D2B40;
+    background-color: #16181C;
+    border: 1px solid #262930;
     border-radius: 6px;
     padding: 6px 10px;
     font-family: monospace;
     font-size: 11px;
-    color: #93C5FD;
+    color: #CBD5E1;
 }}
 
-/* Easy CPS prominent nav button */
-.easy-cps-nav-btn {{
-    background-image: none;
-    background-color: {accent};
-    border: 2px solid {accent_soft};
+/* Compact Easy CPS surface sections (matching Libadwaita card tone) */
+.hud-section {{
+    background-color: #1C1E22;
+    border: 1px solid #262930;
     border-radius: {r}px;
-    padding: 13px 18px;
+    padding: 12px;
+}}
+
+.hud-heading {{
+    font-size: 13px;
+    font-weight: 600;
+    color: #A0A6B2;
+}}
+
+/* Switches & checkboxes strictly use the single accent color */
+switch:checked {{
+    background-color: {accent};
+}}
+
+checkbutton check:checked {{
+    background-color: {accent};
+    border-color: {accent};
     color: #FFFFFF;
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    transition: all 140ms ease;
-}}
-
-.easy-cps-nav-btn:hover {{
-    background-color: {accent_bright};
-    border-color: #FFFFFF;
-    color: #FFFFFF;
-}}
-
-/* Easy CPS Floating HUD Window */
-.hud-window {{
-    background-color: #090D14;
-    border: 1px solid #263B5C;
-    border-radius: 12px;
-}}
-
-.hud-header {{
-    background-color: #0D1420;
-    border-bottom: 1px solid #1C2A40;
-    padding: 6px 10px;
-}}
-
-.hud-box {{
-    background-color: #0F1623;
-    border: 1px solid #1E2C42;
-    border-radius: 8px;
-    padding: 10px;
 }}
 """
