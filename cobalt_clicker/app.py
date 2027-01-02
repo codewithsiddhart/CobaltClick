@@ -618,6 +618,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self.hud_window: EasyCPSWindow | None = None
         self.more_window: Adw.Window | None = None
+        self._shutting_down = False
         self._sidebar_btns: dict[str, Gtk.Button] = {}
         self._topbar_btns: dict[str, Gtk.Button] = {}
 
@@ -820,6 +821,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         sb.append(Gtk.Box(vexpand=True))
 
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        footer.add_css_class("hud-section")
         footer.set_margin_top(8)
         self.sb_status_pill = Gtk.Label(label="Idle", css_classes=["status-pill-idle"], halign=Gtk.Align.START)
         self.sb_backend_lbl = Gtk.Label(label=self.engine.backend_name, xalign=0.0, wrap=True, css_classes=["cobalt-muted"])
@@ -2289,7 +2291,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
     def _restart_app(self) -> None:
         main_py = str(self.updater.app_root / "main.py")
-        self._on_close_request()
+        self._shutdown_all()
         os.execv(sys.executable, [sys.executable, main_py])
 
     # -------------------------------------------------------- Clicker & Windows
@@ -2337,8 +2339,10 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
     def _on_hud_closed(self, *_args) -> bool:
         self.hud_window = None
-        if not self.get_visible():
-            self.close()
+        # If the main window is still open, keep running; if both are closed, exit cleanly
+        if not self.get_visible() and not self._shutting_down:
+            self._shutdown_all()
+            self.destroy()
         return False
 
     def _on_gaming_trigger_bg(self) -> None:
@@ -2453,7 +2457,10 @@ class CobaltMainWindow(Adw.ApplicationWindow):
             )
         return True
 
-    def _on_close_request(self, *_args) -> bool:
+    def _shutdown_all(self) -> None:
+        if self._shutting_down:
+            return
+        self._shutting_down = True
         if self._timer_id:
             GLib.source_remove(self._timer_id)
             self._timer_id = 0
@@ -2461,15 +2468,26 @@ class CobaltMainWindow(Adw.ApplicationWindow):
             GLib.source_remove(self._sched_timer_id)
             self._sched_timer_id = 0
         if self.hud_window is not None:
-            self.hud_window.close()
+            hud = self.hud_window
+            self.hud_window = None
+            hud.close()
         if self.more_window is not None:
-            self.more_window.close()
+            mw = self.more_window
+            self.more_window = None
+            mw.close()
         self.recorder.stop()
         self.hotkeys.stop()
         self.engine.shutdown()
         self.rgb_ctrl.stop()
         self.store.save_profile(self.profile)
         self.store.save_settings()
+
+    def _on_close_request(self, *_args) -> bool:
+        # If Easy CPS is still open, just hide the main window so Easy CPS keeps running!
+        if not self._shutting_down and self.hud_window is not None and self.hud_window.get_visible():
+            self.set_visible(False)
+            return True
+        self._shutdown_all()
         return False
 
 

@@ -79,15 +79,15 @@ headerbar {{
     min-height: 46px;
 }}
 
-/* Sidebar & Top bar */
+/* Sidebar & Top bar (seamless with #111214 canvas) */
 .cobalt-sidebar {{
-    background-color: #141518;
+    background-color: #111214;
     border-right: 1px solid #22252B;
-    padding: 14px 10px;
+    padding: 14px 12px;
 }}
 
 .cobalt-topbar {{
-    background-color: #141518;
+    background-color: #111214;
     border-bottom: 1px solid #22252B;
     padding: 8px 16px;
 }}
@@ -116,11 +116,11 @@ headerbar {{
     font-feature-settings: "tnum";
 }}
 
-/* Navigation buttons */
+/* Navigation buttons (matched to card radius, never oversized pills) */
 .nav-btn {{
     background-image: none;
     background-color: transparent;
-    border: none;
+    border: 1px solid transparent;
     border-radius: {r_sm}px;
     padding: 9px 12px;
     color: #A0A6B2;
@@ -128,29 +128,31 @@ headerbar {{
 }}
 
 .nav-btn:hover {{
-    background-color: #1E2025;
+    background-color: #1C1E22;
+    border-color: #262930;
     color: #F5F6F8;
 }}
 
 .nav-btn.active {{
     background-color: {accent};
+    border-color: {accent};
     color: #FFFFFF;
 }}
 
-/* Prominent Easy CPS launcher button (neutral surface, accent on hover) */
+/* Prominent Easy CPS launcher button (matches #1C1E22 card surface) */
 .easy-cps-nav-btn {{
     background-image: none;
-    background-color: #1E2127;
-    border: 1px solid #2E333D;
-    border-radius: {r}px;
-    padding: 11px 14px;
+    background-color: #1C1E22;
+    border: 1px solid #262930;
+    border-radius: {r_sm}px;
+    padding: 10px 14px;
     color: #F5F6F8;
     font-size: 14px;
     font-weight: 700;
 }}
 
 .easy-cps-nav-btn:hover {{
-    background-color: #272B33;
+    background-color: #23262C;
     border-color: {accent};
 }}
 
@@ -171,14 +173,14 @@ headerbar {{
     color: #FFFFFF;
 }}
 
-/* Primary Start button (single accent color) */
+/* Primary Start button (single accent color, matched corner radius) */
 .primary-action {{
     background-image: none;
     background-color: {accent};
     color: #FFFFFF;
     border: none;
-    border-radius: 999px;
-    padding: 9px 18px;
+    border-radius: {r_sm}px;
+    padding: 9px 16px;
     font-size: 13px;
     font-weight: 700;
 }}
@@ -189,11 +191,11 @@ headerbar {{
 
 .stop-action {{
     background-image: none;
-    background-color: #2A2D34;
+    background-color: #1C1E22;
     color: #F5F6F8;
-    border: 1px solid #3A3E48;
-    border-radius: 999px;
-    padding: 9px 18px;
+    border: 1px solid #2C3038;
+    border-radius: {r_sm}px;
+    padding: 9px 16px;
     font-size: 13px;
     font-weight: 700;
 }}
