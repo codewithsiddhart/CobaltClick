@@ -318,10 +318,13 @@ class EasyCPSWindow(Gtk.Window):
         self.game_chk = Gtk.CheckButton(label="Burst Clicks")
         self.game_chk.connect("toggled", self._on_changed)
         self.game_spin = Gtk.SpinButton.new_with_range(1, 50, 1)
-        self.game_spin.set_hexpand(True)
         self.game_spin.connect("value-changed", self._on_changed)
+        self.game_trig_dd = Gtk.DropDown.new_from_strings([lbl for _, lbl in COMMON_KEYS])
+        self.game_trig_dd.set_tooltip_text("Button/key that triggers Burst Clicks (works even without pressing Start)")
+        self.game_trig_dd.connect("notify::selected", self._on_changed)
         game_row.append(self.game_chk)
         game_row.append(self.game_spin)
+        game_row.append(self.game_trig_dd)
         right_box.append(game_row)
 
         dwell_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -405,6 +408,8 @@ class EasyCPSWindow(Gtk.Window):
             self.rnd_spin.set_value(c.jitter_percent)
             self.game_chk.set_active(c.gaming_mode_enabled)
             self.game_spin.set_value(c.gaming_clicks_per_press)
+            key_codes = [k for k, _ in COMMON_KEYS]
+            self.game_trig_dd.set_selected(key_codes.index(c.gaming_trigger_key) if c.gaming_trigger_key in key_codes else 21)
             self.dwell_spin.set_value(c.hold_duration_ms)
 
             t_lbl = key_display_name(c.trigger_key)
@@ -454,6 +459,7 @@ class EasyCPSWindow(Gtk.Window):
         c.jitter_percent = float(self.rnd_spin.get_value())
         c.gaming_mode_enabled = self.game_chk.get_active()
         c.gaming_clicks_per_press = int(self.game_spin.get_value())
+        c.gaming_trigger_key = COMMON_KEYS[self.game_trig_dd.get_selected()][0]
         c.hold_duration_ms = float(self.dwell_spin.get_value())
         self._push_to_main()
 

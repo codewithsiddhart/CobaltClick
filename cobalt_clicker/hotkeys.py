@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import select
 import threading
 from typing import Callable
@@ -130,10 +131,10 @@ class GlobalHotkeyListener:
         if event_code == target_code:
             return True
         if ecodes is not None:
-            # Support mice whose front/back buttons report BTN_FORWARD/BTN_BACK
-            if target_code == ecodes.BTN_EXTRA and event_code == ecodes.BTN_FORWARD:
+            # Support mice whose front/back buttons report BTN_FORWARD/BTN_BACK or KEY_FORWARD/KEY_BACK
+            if target_code == ecodes.BTN_EXTRA and event_code in (ecodes.BTN_FORWARD, ecodes.KEY_FORWARD):
                 return True
-            if target_code == ecodes.BTN_SIDE and event_code == ecodes.BTN_BACK:
+            if target_code == ecodes.BTN_SIDE and event_code in (ecodes.BTN_BACK, ecodes.KEY_BACK):
                 return True
         return False
 
@@ -191,6 +192,7 @@ class GlobalHotkeyListener:
                     continue
                 caps = dev.capabilities()
                 if ecodes.EV_KEY in caps:
+                    os.set_blocking(dev.fd, False)
                     self._devices[path] = dev
                 else:
                     dev.close()
