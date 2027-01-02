@@ -171,7 +171,7 @@ class CobaltUpdater:
             extract_dir = tmp_dir / "extracted"
             extract_dir.mkdir(parents=True, exist_ok=True)
             with tarfile.open(tar_path, "r:gz") as tf:
-                tf.extractall(extract_dir)
+                tf.extractall(extract_dir, filter="data")
 
             roots = [p for p in extract_dir.iterdir() if p.is_dir()]
             if not roots:

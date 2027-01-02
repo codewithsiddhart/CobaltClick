@@ -99,6 +99,7 @@ class GlobalHotkeyListener:
         self._pause_code: int | None = code_name_to_int("KEY_F7")
         self._stop_code: int | None = code_name_to_int("KEY_F8")
         self._gaming_code: int | None = code_name_to_int("BTN_EXTRA")
+        self._gaming_enabled: bool = False
         self._capture_callback: Callable[[str], None] | None = None
 
         self._stop_event = threading.Event()
@@ -114,11 +115,13 @@ class GlobalHotkeyListener:
         emergency_stop_key: str,
         pause_key: str = "KEY_F7",
         gaming_key: str = "BTN_EXTRA",
+        gaming_enabled: bool = False,
     ) -> None:
         self._trigger_code = code_name_to_int(trigger_key)
         self._pause_code = code_name_to_int(pause_key)
         self._stop_code = code_name_to_int(emergency_stop_key)
         self._gaming_code = code_name_to_int(gaming_key)
+        self._gaming_enabled = bool(gaming_enabled)
 
     @staticmethod
     def _matches_code(event_code: int, target_code: int | None) -> bool:
@@ -248,7 +251,7 @@ class GlobalHotkeyListener:
                         elif self._matches_code(event.code, self._pause_code) and event.value == 1:
                             if self._on_pause_toggle:
                                 self._on_pause_toggle()
-                        elif self._matches_code(event.code, self._gaming_code) and event.value == 1:
+                        elif self._gaming_enabled and self._matches_code(event.code, self._gaming_code) and event.value == 1:
                             if self._on_gaming_trigger:
                                 self._on_gaming_trigger()
                         elif self._matches_code(event.code, self._trigger_code):

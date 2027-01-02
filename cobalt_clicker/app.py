@@ -1345,7 +1345,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         add_card.append(_make_section_header("Insert Step", "Add a single click, move, scroll, keystroke, or pause into your macro without re-recording everything."))
         step_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.m_action_dd = Gtk.DropDown.new_from_strings(["click", "move_abs", "move_rel", "scroll", "key", "combo", "delay"])
-        self.m_btn_dd = Gtk.DropDown.new_from_strings(["left", "right", "middle", "side", "extra"])
+        self.m_btn_dd = Gtk.DropDown.new_from_strings(["left", "right", "middle", "side1", "side2"])
         self.m_key_entry = Gtk.Entry(text="Space")
         self.m_key_entry.set_width_chars(8)
         self.m_x_spin = Gtk.SpinButton.new_with_range(-4000, 7680, 10)
@@ -2020,6 +2020,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
         self._update_conditional_visibility()
         self.engine.update_config(c)
+        self._sync_hotkeys()
         self.sb_backend_lbl.set_text(f"Backend: {self.engine.backend_name}")
         self._update_hotkey_labels()
         self.store.save_profile(self.profile)
@@ -2028,7 +2029,13 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
     def _sync_hotkeys(self) -> None:
         c = self.profile.clicker
-        self.hotkeys.set_hotkeys(c.trigger_key, c.emergency_stop_key, c.pause_key, c.gaming_trigger_key)
+        self.hotkeys.set_hotkeys(
+            c.trigger_key,
+            c.emergency_stop_key,
+            c.pause_key,
+            c.gaming_trigger_key,
+            gaming_enabled=c.gaming_mode_enabled,
+        )
 
     def _on_hotkey_dd_changed(self, *_args) -> None:
         if self._syncing_ui:
@@ -2040,6 +2047,8 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         self._sync_hotkeys()
         self._update_hotkey_labels()
         self.store.save_profile(self.profile)
+        if self.hud_window is not None:
+            self.hud_window.sync_from_profile()
 
     def _start_key_capture(self, which: str) -> None:
         if not self.hotkeys.available:
@@ -2055,21 +2064,36 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         self.hotkeys.capture_next_key(lambda code_name: GLib.idle_add(self._finish_key_capture, which, code_name))
 
     def _finish_key_capture(self, which: str, code_name: str) -> bool:
-        if which == "trigger":
-            self.profile.clicker.trigger_key = code_name
-            self.bind_trigger_btn.set_label("Bind")
-        elif which == "pause":
-            self.profile.clicker.pause_key = code_name
-            self.bind_pause_btn.set_label("Bind")
-        elif which == "gaming":
-            self.profile.clicker.gaming_trigger_key = code_name
-            self.bind_gaming_btn.set_label("Bind")
-        else:
-            self.profile.clicker.emergency_stop_key = code_name
-            self.bind_stop_btn.set_label("Bind")
+        key_codes = [k for k, _ in COMMON_KEYS]
+        self._syncing_ui = True
+        try:
+            if which == "trigger":
+                self.profile.clicker.trigger_key = code_name
+                self.bind_trigger_btn.set_label("Bind")
+                if code_name in key_codes:
+                    self.trigger_key_dd.set_selected(key_codes.index(code_name))
+            elif which == "pause":
+                self.profile.clicker.pause_key = code_name
+                self.bind_pause_btn.set_label("Bind")
+                if code_name in key_codes:
+                    self.pause_key_dd.set_selected(key_codes.index(code_name))
+            elif which == "gaming":
+                self.profile.clicker.gaming_trigger_key = code_name
+                self.bind_gaming_btn.set_label("Bind")
+                if code_name in key_codes:
+                    self.gaming_key_dd.set_selected(key_codes.index(code_name))
+            else:
+                self.profile.clicker.emergency_stop_key = code_name
+                self.bind_stop_btn.set_label("Bind")
+                if code_name in key_codes:
+                    self.stop_key_dd.set_selected(key_codes.index(code_name))
+        finally:
+            self._syncing_ui = False
         self._sync_hotkeys()
         self._update_hotkey_labels()
         self.store.save_profile(self.profile)
+        if self.hud_window is not None:
+            self.hud_window.sync_from_profile()
         return False
 
     def _update_hotkey_labels(self) -> None:
@@ -2123,7 +2147,7 @@ class CobaltMainWindow(Adw.ApplicationWindow):
 
     def _on_add_macro_step(self, *_args) -> None:
         actions = ["click", "move_abs", "move_rel", "scroll", "key", "combo", "delay"]
-        btns = ["left", "right", "middle", "side", "extra"]
+        btns = ["left", "right", "middle", "side1", "side2"]
         act = actions[self.m_action_dd.get_selected()]
         self.current_macro.steps.append(
             MacroStep(
@@ -2642,9 +2666,12 @@ class CobaltMainWindow(Adw.ApplicationWindow):
         return True
 
     def _on_close_request(self, *_args) -> bool:
-        for tid in (self._timer_id, self._sched_timer_id):
-            if tid:
-                GLib.source_remove(tid)
+        if self._timer_id:
+            GLib.source_remove(self._timer_id)
+            self._timer_id = 0
+        if self._sched_timer_id:
+            GLib.source_remove(self._sched_timer_id)
+            self._sched_timer_id = 0
         if self.hud_window is not None:
             self.hud_window.close()
         if self.more_window is not None:

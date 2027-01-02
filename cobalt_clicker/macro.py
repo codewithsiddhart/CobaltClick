@@ -168,8 +168,10 @@ class MacroRecorder:
         0x110: "left",
         0x111: "right",
         0x112: "middle",
-        0x113: "side",
-        0x114: "extra",
+        0x114: "side1",   # BTN_EXTRA (Front)
+        0x115: "side1",   # BTN_FORWARD (Front alias)
+        0x113: "side2",   # BTN_SIDE (Back)
+        0x116: "side2",   # BTN_BACK (Back alias)
     }
 
     def __init__(self, on_step: Callable[[MacroStep], None] | None = None) -> None:
