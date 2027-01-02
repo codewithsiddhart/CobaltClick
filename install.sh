@@ -31,7 +31,7 @@ fi
 # 2. Configure /dev/uinput permissions (Wayland + X11 clicking without root)
 UDEV_UINPUT="/etc/udev/rules.d/99-cobalt-uinput.rules"
 if [[ ! -f "$UDEV_UINPUT" ]]; then
-    echo 'KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee "$UDEV_UINPUT" >/dev/null
+    echo 'KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"' | sudo tee "$UDEV_UINPUT" >/dev/null
 fi
 if [[ ! -f /etc/modules-load.d/uinput.conf ]]; then
     echo "uinput" | sudo tee /etc/modules-load.d/uinput.conf >/dev/null

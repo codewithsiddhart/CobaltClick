@@ -111,26 +111,36 @@ class ClickBackend:
 
 
 class UInputBackend(ClickBackend):
-    """Native Linux kernel virtual mouse + keyboard via /dev/uinput (Wayland & X11)."""
+    """Native Linux kernel virtual mouse + keyboard via /dev/uinput (Wayland & X11).
+
+    Uses separate virtual Mouse and Keyboard UInput devices so libinput/Wayland
+    always classifies the virtual mouse cleanly as ID_INPUT_MOUSE=1.
+    """
 
     name = "uinput (Native Kernel)"
 
     def __init__(self) -> None:
         if UInput is None or ecodes is None:
             raise RuntimeError("python-evdev is not installed")
-        # Register mouse buttons + standard keyboard keys (codes 1..248)
-        key_codes = [
-            ecodes.BTN_LEFT,
-            ecodes.BTN_RIGHT,
-            ecodes.BTN_MIDDLE,
-            ecodes.BTN_SIDE,
-            ecodes.BTN_EXTRA,
-        ] + list(range(1, 249))
-        capabilities = {
-            ecodes.EV_KEY: key_codes,
+        self._ui_lock = threading.Lock()
+        mouse_caps = {
+            ecodes.EV_KEY: [
+                ecodes.BTN_LEFT,
+                ecodes.BTN_RIGHT,
+                ecodes.BTN_MIDDLE,
+                ecodes.BTN_SIDE,
+                ecodes.BTN_EXTRA,
+            ],
             ecodes.EV_REL: [ecodes.REL_X, ecodes.REL_Y, ecodes.REL_WHEEL],
         }
-        self._ui = UInput(capabilities, name="CobaltClick Virtual Input")
+        kbd_caps = {
+            ecodes.EV_KEY: list(range(1, 249)),
+        }
+        self._mouse_ui = UInput(mouse_caps, name="CobaltClick Virtual Mouse")
+        try:
+            self._kbd_ui = UInput(kbd_caps, name="CobaltClick Virtual Keyboard")
+        except Exception:
+            self._kbd_ui = None
 
     def press(self, button: str) -> None:
         if button == "scroll_up":
@@ -140,31 +150,34 @@ class UInputBackend(ClickBackend):
             self.scroll(-1)
             return
         code = BUTTON_ECODES.get(button, ecodes.BTN_LEFT)
-        self._ui.write(ecodes.EV_KEY, code, 1)
-        self._ui.syn()
+        with self._ui_lock:
+            self._mouse_ui.write(ecodes.EV_KEY, code, 1)
+            self._mouse_ui.syn()
 
     def release(self, button: str) -> None:
         if button in ("scroll_up", "scroll_down"):
             return
         code = BUTTON_ECODES.get(button, ecodes.BTN_LEFT)
-        self._ui.write(ecodes.EV_KEY, code, 0)
-        self._ui.syn()
+        with self._ui_lock:
+            self._mouse_ui.write(ecodes.EV_KEY, code, 0)
+            self._mouse_ui.syn()
 
     def scroll(self, delta: int) -> None:
         if delta:
-            self._ui.write(ecodes.EV_REL, ecodes.REL_WHEEL, int(delta))
-            self._ui.syn()
+            with self._ui_lock:
+                self._mouse_ui.write(ecodes.EV_REL, ecodes.REL_WHEEL, int(delta))
+                self._mouse_ui.syn()
 
     def move_rel(self, dx: int, dy: int) -> None:
-        if dx:
-            self._ui.write(ecodes.EV_REL, ecodes.REL_X, int(dx))
-        if dy:
-            self._ui.write(ecodes.EV_REL, ecodes.REL_Y, int(dy))
         if dx or dy:
-            self._ui.syn()
+            with self._ui_lock:
+                if dx:
+                    self._mouse_ui.write(ecodes.EV_REL, ecodes.REL_X, int(dx))
+                if dy:
+                    self._mouse_ui.write(ecodes.EV_REL, ecodes.REL_Y, int(dy))
+                self._mouse_ui.syn()
 
     def move_abs(self, x: int, y: int) -> None:
-        # On Hyprland/Wayland, use hyprctl dispatch movecursor if available, else ydotool
         if shutil.which("hyprctl"):
             subprocess.run(
                 ["hyprctl", "dispatch", "movecursor", str(int(x)), str(int(y))],
@@ -179,32 +192,50 @@ class UInputBackend(ClickBackend):
             )
 
     def key_combo(self, key_names: list[str], hold_sec: float = 0.02) -> None:
+        if self._kbd_ui is None:
+            return
         codes = [ecodes.ecodes[k] for k in key_names if k in ecodes.ecodes]
         if not codes:
             return
-        for c in codes:
-            self._ui.write(ecodes.EV_KEY, c, 1)
-        self._ui.syn()
+        with self._ui_lock:
+            for c in codes:
+                self._kbd_ui.write(ecodes.EV_KEY, c, 1)
+            self._kbd_ui.syn()
         time.sleep(max(0.005, hold_sec))
-        for c in reversed(codes):
-            self._ui.write(ecodes.EV_KEY, c, 0)
-        self._ui.syn()
+        with self._ui_lock:
+            for c in reversed(codes):
+                self._kbd_ui.write(ecodes.EV_KEY, c, 0)
+            self._kbd_ui.syn()
 
     def close(self) -> None:
-        try:
-            self._ui.close()
-        except Exception:
-            pass
+        for ui in (self._mouse_ui, self._kbd_ui):
+            if ui is not None:
+                try:
+                    ui.close()
+                except Exception:
+                    pass
 
 
 class YdotoolBackend(ClickBackend):
-    """Wayland-compatible fallback using ydotool."""
+    """Wayland-compatible fallback using ydotool (verifies ydotoold socket is active)."""
 
     name = "ydotool"
 
     def __init__(self) -> None:
         if not shutil.which("ydotool"):
             raise RuntimeError("ydotool is not installed")
+        # Verify ydotoold socket actually exists so we never silently swallow clicks!
+        candidates = []
+        env_sock = os.environ.get("YDOTOOL_SOCKET")
+        if env_sock:
+            candidates.append(env_sock)
+        uid = os.getuid()
+        candidates.extend([
+            f"/run/user/{uid}/.ydotool_socket",
+            "/tmp/.ydotool_socket",
+        ])
+        if not any(os.path.exists(p) for p in candidates):
+            raise RuntimeError("ydotoold daemon is not running")
 
     def press(self, button: str) -> None:
         if button == "scroll_up":
@@ -369,9 +400,12 @@ class AutoclickerEngine:
         self._on_state_change = on_state_change
         self._config = ClickerConfig()
         self._lock = threading.Lock()
+        self._state_lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._burst_stop = threading.Event()
         self._pause_event = threading.Event()  # set = paused
         self._thread: threading.Thread | None = None
+        self._run_token: int = 0
 
         self._backend, self._warning = create_backend("auto")
         self._running = False
@@ -469,19 +503,27 @@ class AutoclickerEngine:
     def start(self, config: ClickerConfig | None = None) -> None:
         if config is not None:
             self.update_config(config)
-        if self._running:
+        with self._state_lock:
+            if self._running:
+                self._pause_event.clear()
+                return
+            self._run_token += 1
+            token = self._run_token
+            self._stop_event.clear()
             self._pause_event.clear()
-            return
-        self._stop_event.clear()
-        self._pause_event.clear()
-        self._running = True
-        self._macro_running = False
-        self._session_clicks = 0
-        self._start_time = time.monotonic()
+            self._running = True
+            self._macro_running = False
+            self._session_clicks = 0
+            self._start_time = time.monotonic()
+            self._thread = threading.Thread(
+                target=self._run_loop,
+                args=(token,),
+                name="CobaltEngine",
+                daemon=True,
+            )
+            self._thread.start()
         if self._on_state_change:
             self._on_state_change(True)
-        self._thread = threading.Thread(target=self._run_loop, name="CobaltEngine", daemon=True)
-        self._thread.start()
 
     def play_macro(self, macro: MacroScript) -> None:
         if not macro.steps:
@@ -490,35 +532,41 @@ class AutoclickerEngine:
             self.stop()
             if self._thread and self._thread.is_alive():
                 self._thread.join(timeout=0.3)
-        self._stop_event.clear()
-        self._pause_event.clear()
-        self._running = True
-        self._macro_running = True
-        self._session_clicks = 0
-        self._start_time = time.monotonic()
+        with self._state_lock:
+            self._run_token += 1
+            token = self._run_token
+            self._stop_event.clear()
+            self._pause_event.clear()
+            self._running = True
+            self._macro_running = True
+            self._session_clicks = 0
+            self._start_time = time.monotonic()
+            self._thread = threading.Thread(
+                target=self._run_macro_loop,
+                args=(macro, token),
+                name="CobaltMacroPlayer",
+                daemon=True,
+            )
+            self._thread.start()
         if self._on_state_change:
             self._on_state_change(True)
-        self._thread = threading.Thread(
-            target=self._run_macro_loop,
-            args=(macro,),
-            name="CobaltMacroPlayer",
-            daemon=True,
-        )
-        self._thread.start()
 
     def stop(self) -> None:
-        if not self._running:
-            return
-        self._stop_event.set()
-        self._pause_event.clear()
-        self._running = False
-        self._macro_running = False
-        if self._held_button is not None:
-            try:
-                self._backend.release(self._held_button)
-            except Exception:
-                pass
-            self._held_button = None
+        self._burst_stop.set()
+        with self._state_lock:
+            if not self._running:
+                return
+            self._run_token += 1
+            self._stop_event.set()
+            self._pause_event.clear()
+            self._running = False
+            self._macro_running = False
+            if self._held_button is not None:
+                try:
+                    self._backend.release(self._held_button)
+                except Exception:
+                    pass
+                self._held_button = None
         if self._on_state_change:
             self._on_state_change(False)
 
@@ -531,11 +579,15 @@ class AutoclickerEngine:
     # ------------------------------------------------------------ Gaming Mode
     def fire_gaming_burst(self, config: ClickerConfig | None = None) -> None:
         """Fires N rapid clicks on a single button/key press (Gaming Mode)."""
-        cfg = config or self._config
+        with self._lock:
+            cfg = config or self._config
         if not cfg.gaming_mode_enabled:
             return
         if not self._gaming_lock.acquire(blocking=False):
             return  # Already firing a burst
+
+        # Use a dedicated burst stop event so stopping the main clicker NEVER blocks Gaming Burst!
+        self._burst_stop.clear()
 
         def _burst() -> None:
             try:
@@ -545,7 +597,7 @@ class AutoclickerEngine:
                 hold_s = min(base_delay_s * 0.45, max(0.004, cfg.hold_duration_ms / 1000.0))
 
                 for i in range(count):
-                    if self._stop_event.is_set():
+                    if self._burst_stop.is_set():
                         break
                     self._backend.press(btn)
                     time.sleep(hold_s)
@@ -555,7 +607,8 @@ class AutoclickerEngine:
                         wait_s = max(0.002, base_delay_s - hold_s)
                         if cfg.randomize_enabled and cfg.jitter_percent > 0:
                             wait_s = self._apply_jitter(wait_s, cfg)
-                        time.sleep(wait_s)
+                        if self._burst_stop.wait(wait_s):
+                            break
             finally:
                 self._gaming_lock.release()
 
@@ -682,7 +735,7 @@ class AutoclickerEngine:
         self._held_button = None
         self._record_action_tick()
 
-    def _run_macro_loop(self, macro: MacroScript) -> None:
+    def _run_macro_loop(self, macro: MacroScript, token: int) -> None:
         speed = max(0.1, min(10.0, macro.speed))
         loop_idx = 0
         while not self._stop_event.is_set():
@@ -723,15 +776,15 @@ class AutoclickerEngine:
                 delay_s = self._apply_jitter(delay_s, cfg)
                 if self._sleep_interruptible(delay_s):
                     break
-        self._finish()
+        self._finish(token)
 
-    def _run_loop(self) -> None:
+    def _run_loop(self, token: int) -> None:
         with self._lock:
             cfg = self._config
 
         if cfg.start_delay_sec > 0:
             if self._sleep_interruptible(cfg.start_delay_sec):
-                self._finish()
+                self._finish(token)
                 return
             self._start_time = time.monotonic()
 
@@ -752,7 +805,7 @@ class AutoclickerEngine:
                 self._sleep_interruptible(0.05)
             self._backend.release(cfg.button)
             self._held_button = None
-            self._finish()
+            self._finish(token)
             return
 
         burst_counter = 0
@@ -829,17 +882,24 @@ class AutoclickerEngine:
             if self._sleep_interruptible(wait_sec):
                 break
 
-        self._finish()
+        self._finish(token)
 
-    def _finish(self) -> None:
-        self._running = False
-        self._macro_running = False
-        self._pause_event.clear()
-        if self._held_button is not None:
-            try:
-                self._backend.release(self._held_button)
-            except Exception:
-                pass
-            self._held_button = None
-        if self._on_state_change:
+    def _finish(self, token: int) -> None:
+        notify = False
+        with self._state_lock:
+            # Ignore stale thread exit if a newer run already started or stop() already ran
+            if token != self._run_token:
+                return
+            if self._running:
+                self._running = False
+                notify = True
+            self._macro_running = False
+            self._pause_event.clear()
+            if self._held_button is not None:
+                try:
+                    self._backend.release(self._held_button)
+                except Exception:
+                    pass
+                self._held_button = None
+        if notify and self._on_state_change:
             self._on_state_change(False)

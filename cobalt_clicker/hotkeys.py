@@ -259,6 +259,9 @@ class GlobalHotkeyListener:
                                 self._on_trigger_press()
                             elif event.value == 0:
                                 self._on_trigger_release()
+                except BlockingIOError:
+                    # Normal non-blocking EAGAIN — do NOT close or drop the device!
+                    continue
                 except OSError:
                     try:
                         dev.close()

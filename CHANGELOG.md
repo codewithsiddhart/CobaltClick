@@ -1,5 +1,12 @@
 # CobaltClick Changelog
 
+## v1.2.1
+- **Fixed Gaming Burst breaking after stopping the autoclicker** (gave Gaming Burst its own stop signal instead of sharing the clicker's `_stop_event`).
+- **Fixed intermittent missed hotkeys & bursts** (stopped `GlobalHotkeyListener` from closing/dropping mouse devices on normal `BlockingIOError` / `EAGAIN` reads).
+- **Fixed autoclicker Start/Stop race condition** (added run-token isolation so exiting threads can never stop a new run).
+- **Fixed silent click failures on Arch** (`YdotoolBackend` now verifies `ydotoold` is actually running; `UInputBackend` now uses separate thread-safe virtual mouse & keyboard devices for clean `libinput`/Wayland classification).
+- Added `TAG+="uaccess"` to udev rules in `PKGBUILD` and `install.sh` so `/dev/uinput` works immediately without needing a relogin.
+
 ## v1.2.0
 - Added **Updates & Changelog** tab with automatic GitHub update checks, 1-click self-update, and 1-click app restart.
 - Added custom transparent **CobaltClick** app icon.

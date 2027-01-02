@@ -1,6 +1,6 @@
 # Maintainer: CobaltClick
 pkgname=cobalt-clicker
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="Native Arch Linux autoclicker, Easy CPS floating controller & silent OpenRGB mouse lighting studio"
 arch=('any')
@@ -53,7 +53,7 @@ StartupNotify=true
 EOF
 
     install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/rules.d/99-cobalt-uinput.rules" <<'EOF'
-KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"
 EOF
 
     install -Dm644 /dev/stdin "$pkgdir/usr/lib/modules-load.d/cobalt-uinput.conf" <<'EOF'
